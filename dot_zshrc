@@ -175,7 +175,7 @@ alias lx='eza -lbhHigUmuSa@'
 # =====================================================
 # ALIASES
 # =====================================================
-
+alias brewup='nohup brew upgrade -y &'
 alias pip='python -m pip'
 alias gsm='git switch main'
 alias gs-='git switch -'
