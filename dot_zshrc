@@ -9,6 +9,15 @@
 #     zprof
 # fi
 
+# zsh only reads .zshrc for interactive shells, but "interactive" also covers
+# shells with no usable terminal: `zsh -ic cmd` from scripts/automation, IDE
+# environment probes, Claude Code's shell snapshot, and Emacs TRAMP (TERM=dumb).
+# ZSHRC_TTY is set only for a real terminal session; ZLE plugins, key bindings,
+# the prompt, and global aliases are skipped when it is empty. Env vars, PATH,
+# ordinary aliases, and functions load either way so `zsh -ic` still gets them.
+ZSHRC_TTY=
+[[ -o interactive && -t 0 && -t 1 && $TERM != dumb ]] && ZSHRC_TTY=1
+
 # =====================================================
 # TERMINAL SETTINGS
 # =====================================================
@@ -21,8 +30,12 @@ export HOMEBREW_NO_ENV_HINTS=1
 # col -bx strips mandoc's backspace-overstriking; bat can't render it
 export MANPAGER="sh -c 'col -bx | bat -l man -p'"
 export MANROFFOPT="-c"
-alias -g -- -h='-h 2>&1 | bat --language=help --style=plain --paging=never'
-alias -g -- --help='--help 2>&1 | bat --language=help --style=plain --paging=never'
+# Global aliases rewrite `-h`/`--help` anywhere on a command line, so keep them
+# out of scripted shells where they would silently alter piped output.
+if [[ -n $ZSHRC_TTY ]]; then
+    alias -g -- -h='-h 2>&1 | bat --language=help --style=plain --paging=never'
+    alias -g -- --help='--help 2>&1 | bat --language=help --style=plain --paging=never'
+fi
 
 # =====================================================
 # HISTORY
@@ -55,11 +68,13 @@ setopt autocd extendedglob notify
 # KEYBINDINGS
 # =====================================================
 
-bindkey -e
-bindkey "^[[1;3D" backward-word
-bindkey "^[[1;3C" forward-word
-bindkey "^[[1;3A" history-beginning-search-backward
-bindkey "^[[1;3B" history-beginning-search-forward
+if [[ -n $ZSHRC_TTY ]]; then
+    bindkey -e
+    bindkey "^[[1;3D" backward-word
+    bindkey "^[[1;3C" forward-word
+    bindkey "^[[1;3A" history-beginning-search-backward
+    bindkey "^[[1;3B" history-beginning-search-forward
+fi
 
 # Secrets (API keys, tokens) — keep out of version control
 [ -f ~/.zsh/secrets.zsh ] && source ~/.zsh/secrets.zsh
@@ -79,7 +94,7 @@ source "${ZINIT_HOME}/zinit.zsh"
 #   - compdef calls from plugins are captured by zinit's compdef shim here and
 #     replayed by `zinit cdreplay -q` once the real compdef exists.
 zinit light zsh-users/zsh-completions
-zinit snippet OMZP::sudo
+[[ -n $ZSHRC_TTY ]] && zinit snippet OMZP::sudo   # binds ESC ESC, needs ZLE
 
 # =====================================================
 # COMPLETION SYSTEM
@@ -118,31 +133,39 @@ zstyle ':fzf-tab:*' switch-group '<' '>'
 # ZINIT PLUGINS (must load after compinit)
 # =====================================================
 
-# fzf-tab replaces the completion widget that compinit installs, so it loads
-# after compinit -- but before anything that wraps widgets.
-zinit light Aloxaf/fzf-tab
+# All of these hook ZLE widgets, so they only load for a real terminal.
+if [[ -n $ZSHRC_TTY ]]; then
+    # fzf-tab replaces the completion widget that compinit installs, so it loads
+    # after compinit -- but before anything that wraps widgets.
+    zinit light Aloxaf/fzf-tab
 
-# Widget wrappers, after fzf-tab.
-zinit light zsh-users/zsh-autosuggestions
-zinit light hlissner/zsh-autopair
-# zinit light birdhackor/zsh-eza-ls-plugin
+    # Widget wrappers, after fzf-tab.
+    zinit light zsh-users/zsh-autosuggestions
+    zinit light hlissner/zsh-autopair
+    # zinit light birdhackor/zsh-eza-ls-plugin
 
-# Autosuggestions config (must be after plugin loads)
-ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
-ZSH_AUTOSUGGEST_HISTORY_IGNORE='(llms *|llm *|torrent-files *|python* rd_add.py)'
+    # Autosuggestions config (must be after plugin loads)
+    ZSH_AUTOSUGGEST_BUFFER_MAX_SIZE=20
+    ZSH_AUTOSUGGEST_HISTORY_IGNORE='(llms *|llm *|torrent-files *|python* rd_add.py)'
+fi
 
 # =====================================================
 # CLI TOOL INTEGRATIONS (installed via Homebrew)
 # =====================================================
 
-# FZF integration
-command -v fzf >/dev/null && source <(fzf --zsh)
+# Terminal-only: fzf installs key bindings, thefuck spawns Python at startup,
+# and zoxide replaces `cd` with a hook that records every directory visited
+# (which would let scripted shells pollute the frecency database).
+if [[ -n $ZSHRC_TTY ]]; then
+    # FZF integration
+    command -v fzf >/dev/null && source <(fzf --zsh)
 
-# thefuck command correction
-command -v thefuck >/dev/null && eval "$(thefuck --alias)"
+    # thefuck command correction
+    command -v thefuck >/dev/null && eval "$(thefuck --alias)"
 
-# Zoxide (better cd) — must be after compinit
-command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
+    # Zoxide (better cd) — must be after compinit
+    command -v zoxide >/dev/null && eval "$(zoxide init --cmd cd zsh)"
+fi
 
 # =====================================================
 # PATH MANAGEMENT
@@ -175,7 +198,7 @@ alias lx='eza -lbhHigUmuSa@'
 # =====================================================
 # ALIASES
 # =====================================================
-alias brewup='nohup brew upgrade -y &'
+
 alias pip='python -m pip'
 alias gsm='git switch main'
 alias gs-='git switch -'
@@ -256,14 +279,14 @@ fi
 # STARSHIP PROMPT
 # =====================================================
 
-# Starship prompt
-command -v starship >/dev/null && eval "$(starship init zsh)"
+# Starship prompt (no prompt is ever drawn without a terminal)
+[[ -n $ZSHRC_TTY ]] && command -v starship >/dev/null && eval "$(starship init zsh)"
 
 # =====================================================
 # SYNTAX HIGHLIGHTING (must be loaded LAST)
 # =====================================================
 
-zinit light zsh-users/zsh-syntax-highlighting
+[[ -n $ZSHRC_TTY ]] && zinit light zsh-users/zsh-syntax-highlighting
 export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
 
 
