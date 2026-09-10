@@ -189,10 +189,10 @@ fi
 # =====================================================
 # EZA
 # =====================================================
-eza_params=('--git' '--icons' '--classify' '--group-directories-first' '--time-style=long-iso' '--group' '--color-scale')
-alias lz='eza ${eza_params}'
-alias la='eza -lbhHigUmuSa'
-alias lx='eza -lbhHigUmuSa@'
+eza_params=('--git' '--icons=auto' '--classify=auto' '--color=auto' '--group-directories-first' '--color-scale=all')
+alias ls='eza ${eza_params}'
+alias la='eza -blF --header --group-directories-first --color-scale=all'
+alias lx='eza -lbhHiUmuSa@ --smart-group'
 
 
 # =====================================================
