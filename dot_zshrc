@@ -19,6 +19,60 @@ ZSHRC_TTY=
 [[ -o interactive && -t 0 && -t 1 && $TERM != dumb ]] && ZSHRC_TTY=1
 
 # =====================================================
+# ALIASES
+# =====================================================
+
+alias pip='python -m pip'
+alias gsm='git switch main'
+alias gs-='git switch -'
+alias nano=micro
+alias prv='noglob _prv'
+_prv() { gh pv ${1:+"${1#\#}"} "${@:2}"; }
+alias brewup='brew upgrade -y && uv tool upgrade --all'
+
+# =====================================================
+# PATH MANAGEMENT
+# =====================================================
+
+# Must run before any `command -v` check further down: brew, uv, fzf, zoxide,
+# starship and thefuck all live in directories added here, so a lookup that
+# runs earlier silently fails and that integration is skipped for the session.
+
+# Linuxbrew
+if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+fi
+
+# Rust / uv environment
+[[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
+
+# CUDA
+if [[ -d /usr/local/cuda ]]; then
+    export CUDA_HOME=/usr/local/cuda
+    export PATH="$CUDA_HOME/bin:$PATH"
+    export LD_LIBRARY_PATH="$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+# =====================================================
+# MACOS / MACBOOK ONLY
+# =====================================================
+
+if [[ "$OSTYPE" == darwin* ]]; then
+    alias keyed='cat ~/.ssh/id_ed25519.pub | pbcopy && echo "ED25519 key copied to clipboard!"'
+    alias stt='subl .'
+
+    # Open with Sublime Text; fall back to micro if subl is unavailable.
+    st() { subl "$@" || micro "$@"; }
+
+    export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
+fi
+
+# Prepended last so an active virtualenv wins over brew and ~/.local/bin.
+if [[ -n $VIRTUAL_ENV ]]; then
+    export PATH="$VIRTUAL_ENV/bin:$PATH"
+fi
+
+# =====================================================
 # TERMINAL SETTINGS
 # =====================================================
 
@@ -168,18 +222,6 @@ if [[ -n $ZSHRC_TTY ]]; then
 fi
 
 # =====================================================
-# PATH MANAGEMENT
-# =====================================================
-
-# Ensure virtual environment bin directory is prioritized
-if [[ -n $VIRTUAL_ENV ]]; then
-    export PATH="$VIRTUAL_ENV/bin:$PATH"
-fi
-
-# Rust / uv environment
-[[ -f "$HOME/.local/bin/env" ]] && . "$HOME/.local/bin/env"
-
-# =====================================================
 # COMPLETIONS
 # =====================================================
 
@@ -194,21 +236,6 @@ alias ls='eza ${eza_params}'
 alias la='eza -blF --header --group-directories-first --color-scale=all'
 alias lx='eza -lbhHiUmuSa@ --smart-group'
 
-
-# =====================================================
-# ALIASES
-# =====================================================
-
-alias pip='python -m pip'
-alias gsm='git switch main'
-alias gs-='git switch -'
-alias nano=micro
-alias prv='noglob _prv'
-_prv() { gh pv ${1:+"${1#\#}"} "${@:2}"; }
-
-if command -v brew >/dev/null 2>&1 && command -v uv >/dev/null 2>&1; then
-    alias upgx='brew upgrade && uv tool upgrade --all'
-fi
 
 # =====================================================
 # FUNCTIONS
@@ -240,21 +267,9 @@ install_vllm() {
 # Linux ONLY
 # =====================================================
 
-# Linuxbrew
-if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
-    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
-fi
-
 # systemd user ssh-agent
 if [[ -n "$XDG_RUNTIME_DIR" && -S "$XDG_RUNTIME_DIR/ssh-agent.socket" ]]; then
     export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
-fi
-
-# CUDA
-if [[ -d /usr/local/cuda ]]; then
-    export CUDA_HOME=/usr/local/cuda
-    export PATH="$CUDA_HOME/bin:$PATH"
-    export LD_LIBRARY_PATH="$CUDA_HOME/lib64${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 fi
 
 # SELinux relabel helper
@@ -263,17 +278,6 @@ if command -v restorecon >/dev/null 2>&1; then
 fi
 
 
-# =====================================================
-# MACOS / MACBOOK ONLY
-# =====================================================
-
-if [[ "$OSTYPE" == darwin* ]]; then
-    alias keyed='cat ~/.ssh/id_ed25519.pub | pbcopy && echo "ED25519 key copied to clipboard!"'
-    alias stt='subl .'
-
-    # Open with Sublime Text; fall back to micro if subl is unavailable.
-    st() { subl "$@" || micro "$@"; }
-fi
 
 # =====================================================
 # STARSHIP PROMPT
@@ -287,7 +291,3 @@ fi
 # =====================================================
 
 [[ -n $ZSHRC_TTY ]] && zinit light zsh-users/zsh-syntax-highlighting
-export PATH="/opt/homebrew/opt/openjdk/bin:$PATH"
-
-
-
