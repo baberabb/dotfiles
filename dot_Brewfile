@@ -124,6 +124,8 @@ cask "raspberry-pi-imager"
 cask "raycast"
 # Visual novel engine in Python
 cask "renpy"
+# Terminal multiplexer with persistent sessions
+cask "rex-app"
 # Ebook reader
 cask "ridibooks"
 # EPUB ebook editor
